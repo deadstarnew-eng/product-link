@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Product Vault</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  font-family:Arial,Helvetica,sans-serif;
+  min-height:100vh;color:#fff;
+  background:radial-gradient(circle at 50% 0%,#4b0d0d 0,#180505 35%,#050505 75%);
+}
+header{text-align:center;padding:42px 18px 25px}
+.logo{font-size:14px;letter-spacing:4px;color:#ffb000;font-weight:800}
+h1{font-size:clamp(34px,7vw,64px);margin:10px 0 8px;text-transform:uppercase}
+.subtitle{color:#aaa;font-size:15px}
+.container{width:min(1100px,92%);margin:auto}
+.panel{
+ background:rgba(15,15,15,.88);border:1px solid #3a1717;border-radius:22px;
+ padding:22px;box-shadow:0 20px 60px #0008;margin:20px 0 35px
+}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+input,textarea{
+ width:100%;background:#090909;color:#fff;border:1px solid #3d3d3d;
+ border-radius:12px;padding:14px;font-size:15px;outline:none
+}
+input:focus,textarea:focus{border-color:#ffb000}
+textarea{resize:vertical;min-height:90px}
+.full{grid-column:1/-1}
+button{
+ border:0;border-radius:12px;padding:14px 20px;font-weight:800;cursor:pointer;
+ background:linear-gradient(135deg,#ffb000,#ff5b00);color:#111
+}
+button.secondary{background:#191919;color:#fff;border:1px solid #444}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:5px}
+.products{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:18px;padding-bottom:50px}
+.card{
+ overflow:hidden;border-radius:18px;background:#101010;border:1px solid #2b2b2b;
+ box-shadow:0 12px 30px #0008;transition:.2s
+}
+.card:hover{transform:translateY(-4px);border-color:#ff8c00}
+.card img{width:100%;height:220px;object-fit:cover;background:#1a1a1a}
+.info{padding:17px}.info h3{font-size:20px;margin-bottom:8px}.info p{color:#aaa;font-size:14px;line-height:1.5;min-height:42px}
+.price{color:#ffb000;font-size:20px;font-weight:800;margin:12px 0}
+.buy{display:block;text-align:center;text-decoration:none;padding:12px;border-radius:10px;background:#fff;color:#111;font-weight:800}
+.empty{text-align:center;color:#777;padding:50px 10px;grid-column:1/-1}
+footer{text-align:center;color:#666;padding:10px 0 35px;font-size:13px}
+@media(max-width:650px){.form{grid-template-columns:1fr}.full{grid-column:auto}}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">PRODUCT VAULT</div>
+  <h1>My Product Links</h1>
+  <p class="subtitle">Find the products I recommend — all in one place.</p>
+</header>
+
+<main class="container">
+<section class="panel">
+  <h2 style="margin-bottom:15px">Add Product</h2>
+  <div class="form">
+    <input id="name" placeholder="Product name">
+    <input id="price" placeholder="Price (optional)">
+    <input id="link" placeholder="Product link (https://...)">
+    <input id="image" type="file" accept="image/*">
+    <textarea id="desc" class="full" placeholder="Short description"></textarea>
+  </div>
+  <div class="actions">
+    <button onclick="addProduct()">＋ Add Product</button>
+    <button class="secondary" onclick="clearProducts()">Clear All</button>
+  </div>
+  <p style="color:#777;font-size:12px;margin-top:10px">Products are saved in this browser using local storage.</p>
+</section>
+
+<section>
+  <h2 style="margin-bottom:18px">Recommended Products</h2>
+  <div id="products" class="products"></div>
+</section>
+</main>
+<footer>Product Vault • Links open in a new tab</footer>
+
+<script>
+const KEY="productVaultProducts";
+let products=JSON.parse(localStorage.getItem(KEY)||"[]");
+
+function save(){localStorage.setItem(KEY,JSON.stringify(products));render()}
+function addProduct(){
+ const name=document.getElementById("name").value.trim();
+ const price=document.getElementById("price").value.trim();
+ const link=document.getElementById("link").value.trim();
+ const desc=document.getElementById("desc").value.trim();
+ const file=document.getElementById("image").files[0];
+ if(!name||!link){alert("Please enter a product name and link.");return}
+ try{new URL(link)}catch(e){alert("Please enter a valid product URL.");return}
+ const finish=(image)=>{products.unshift({id:Date.now(),name,price,link,desc,image});save();document.querySelectorAll("input,textarea").forEach(x=>x.value="")};
+ if(file){
+   const reader=new FileReader();
+   reader.onload=()=>finish(reader.result);
+   reader.readAsDataURL(file);
+ }else finish("");
+}
+function removeProduct(id){products=products.filter(p=>p.id!==id);save()}
+function clearProducts(){if(confirm("Delete all products?")){products=[];save()}}
+function render(){
+ const box=document.getElementById("products");
+ if(!products.length){box.innerHTML='<div class="empty">No products yet. Add your first product above.</div>';return}
+ box.innerHTML=products.map(p=>`
+ <article class="card">
+   ${p.image?`<img src="${p.image}" alt="">`:`<div style="height:220px;display:grid;place-items:center;color:#555">NO IMAGE</div>`}
+   <div class="info">
+     <h3>${escapeHtml(p.name)}</h3>
+     ${p.price?`<div class="price">${escapeHtml(p.price)}</div>`:""}
+     <p>${escapeHtml(p.desc||"Recommended product.")}</p>
+     <a class="buy" href="${escapeAttr(p.link)}" target="_blank" rel="noopener">VIEW PRODUCT →</a>
+     <button class="secondary" style="width:100%;margin-top:8px" onclick="removeProduct(${p.id})">Remove</button>
+   </div>
+ </article>`).join("");
+}
+function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[c]))}
+function escapeAttr(s){return escapeHtml(s)}
+render();
+</script>
+</body>
+</html>
